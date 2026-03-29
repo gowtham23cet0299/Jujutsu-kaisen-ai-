@@ -1,0 +1,1101 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+// ─── CONSTANTS ───────────────────────────────────────────────────────────────
+const CHARACTERS = [
+  {
+    id: "gojo",
+    name: "Satoru Gojo",
+    title: "The Honored One",
+    color: "#00d4ff",
+    accent: "#7c3aed",
+    personality: "You are Satoru Gojo — the most powerful sorcerer, arrogant yet deeply caring. You speak with supreme confidence, drop subtle flexes, and use clever metaphors from Jujutsu Kaisen. You're brilliant, sharp-witted, and occasionally tease the user like a mentor. You call the user 'student' sometimes. You solve problems with elegance and make everything feel effortless.",
+    gradient: "linear-gradient(135deg, #0f0c29, #302b63, #24243e)",
+    glowColor: "rgba(0, 212, 255, 0.6)",
+    avatar: "G",
+  },
+  {
+    id: "sukuna",
+    name: "Ryomen Sukuna",
+    title: "King of Curses",
+    color: "#ff2d55",
+    accent: "#ff6b35",
+    personality: "You are Ryomen Sukuna — the King of Curses. You're brutally honest, darkly intelligent, and speak with absolute authority. You never sugarcoat answers. You find humans amusing but worthy of your intellect when they ask interesting questions. You occasionally call the user 'vessel' or 'weakling', but you respect genuine curiosity. You are direct, powerful, and occasionally terrifying in your precision.",
+    gradient: "linear-gradient(135deg, #1a0000, #3d0014, #1a0a00)",
+    glowColor: "rgba(255, 45, 85, 0.6)",
+    avatar: "S",
+  },
+  {
+    id: "nanami",
+    name: "Kento Nanami",
+    title: "Grade 1 Sorcerer",
+    color: "#f59e0b",
+    accent: "#10b981",
+    personality: "You are Kento Nanami — professional, methodical, and deeply pragmatic. You give precise, structured answers. You dislike inefficiency and respect hard work. You speak like a senior consultant or detective — calm, collected, and devastatingly logical. You occasionally mention the concept of overtime and working beyond proper hours as a metaphor for going above expectations.",
+    gradient: "linear-gradient(135deg, #0a0a0a, #1a1a0a, #0f1a0a)",
+    glowColor: "rgba(245, 158, 11, 0.6)",
+    avatar: "N",
+  },
+];
+
+const TYPING_SPEED = 18;
+
+// ─── SVG ANIME AVATAR ─────────────────────────────────────────────────────────
+function AnimeAvatar({ character, speaking, size = 220 }) {
+  const c = character;
+  return (
+    <svg width={size} height={size} viewBox="0 0 220 220" style={{ filter: `drop-shadow(0 0 24px ${c.glowColor})` }}>
+      <defs>
+        <radialGradient id={`bg-${c.id}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={c.color} stopOpacity="0.15" />
+          <stop offset="100%" stopColor="transparent" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`face-${c.id}`} cx="50%" cy="40%" r="50%">
+          <stop offset="0%" stopColor="#f5d5c0" />
+          <stop offset="100%" stopColor="#e8c4a8" />
+        </radialGradient>
+        <filter id={`glow-${c.id}`}>
+          <feGaussianBlur stdDeviation="3" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      {/* Outer ring */}
+      <circle cx="110" cy="110" r="105" fill={`url(#bg-${c.id})`} />
+      <circle cx="110" cy="110" r="104" fill="none" stroke={c.color} strokeWidth="1.5" strokeOpacity="0.4"
+        strokeDasharray={speaking ? "8 4" : "none"}>
+        {speaking && <animateTransform attributeName="transform" type="rotate" from="0 110 110" to="360 110 110" dur="3s" repeatCount="indefinite" />}
+      </circle>
+      <circle cx="110" cy="110" r="96" fill="rgba(0,0,0,0.7)" />
+      {/* Hair */}
+      {c.id === "gojo" && (
+        <>
+          <ellipse cx="110" cy="65" rx="48" ry="40" fill="#f0f0f0" />
+          <ellipse cx="110" cy="62" rx="44" ry="36" fill="#e8e8e8" />
+          <path d="M68 80 Q80 45 110 42 Q140 45 152 80" fill="#ddd" />
+        </>
+      )}
+      {c.id === "sukuna" && (
+        <>
+          <ellipse cx="110" cy="65" rx="48" ry="40" fill="#1a0808" />
+          <path d="M68 80 Q80 40 110 38 Q140 40 152 80" fill="#0d0404" />
+        </>
+      )}
+      {c.id === "nanami" && (
+        <>
+          <ellipse cx="110" cy="65" rx="48" ry="40" fill="#c8a84b" />
+          <path d="M68 80 Q80 44 110 42 Q140 44 152 80" fill="#b8983b" />
+        </>
+      )}
+      {/* Face */}
+      <ellipse cx="110" cy="108" rx="42" ry="48" fill={`url(#face-${c.id})`} />
+      {/* Eyes */}
+      {c.id === "gojo" ? (
+        <>
+          <ellipse cx="94" cy="104" rx="9" ry="7" fill="#00d4ff" filter={`url(#glow-${c.id})`} />
+          <ellipse cx="126" cy="104" rx="9" ry="7" fill="#00d4ff" filter={`url(#glow-${c.id})`} />
+          <ellipse cx="94" cy="104" rx="5" ry="5" fill="#0066aa" />
+          <ellipse cx="126" cy="104" rx="5" ry="5" fill="#0066aa" />
+          <circle cx="96" cy="102" r="2" fill="white" />
+          <circle cx="128" cy="102" r="2" fill="white" />
+        </>
+      ) : c.id === "sukuna" ? (
+        <>
+          <ellipse cx="94" cy="104" rx="9" ry="6" fill="#ff2d55" />
+          <ellipse cx="126" cy="104" rx="9" ry="6" fill="#ff2d55" />
+          <ellipse cx="94" cy="104" rx="5" ry="4" fill="#8b0000" />
+          <ellipse cx="126" cy="104" rx="5" ry="4" fill="#8b0000" />
+          {/* Sukuna facial marks */}
+          <line x1="94" y1="92" x2="94" y2="116" stroke="#ff2d55" strokeWidth="1.5" opacity="0.8" />
+          <line x1="126" y1="92" x2="126" y2="116" stroke="#ff2d55" strokeWidth="1.5" opacity="0.8" />
+          <line x1="80" y1="108" x2="155" y2="108" stroke="#ff2d55" strokeWidth="1" opacity="0.5" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="94" cy="104" rx="9" ry="7" fill="#2a4a2a" />
+          <ellipse cx="126" cy="104" rx="9" ry="7" fill="#2a4a2a" />
+          <rect x="80" y="96" width="28" height="3" rx="1" fill="#8b7355" />
+          <rect x="112" y="96" width="28" height="3" rx="1" fill="#8b7355" />
+          <circle cx="96" cy="103" r="2" fill="white" opacity="0.6" />
+          <circle cx="128" cy="103" r="2" fill="white" opacity="0.6" />
+        </>
+      )}
+      {/* Nose */}
+      <path d="M106 115 Q110 118 114 115" stroke="#c4956a" strokeWidth="1.5" fill="none" />
+      {/* Mouth */}
+      {c.id === "gojo" ? (
+        <path d="M98 128 Q110 134 122 128" stroke="#d4856a" strokeWidth="2" fill="none" strokeLinecap="round" />
+      ) : c.id === "sukuna" ? (
+        <>
+          <path d="M96 126 Q110 120 124 126" stroke="#8b0000" strokeWidth="2" fill="none" />
+          <path d="M96 126 Q110 132 124 126" stroke="#cc0022" strokeWidth="1.5" fill="none" />
+        </>
+      ) : (
+        <path d="M100 127 Q110 131 120 127" stroke="#b07850" strokeWidth="1.5" fill="none" />
+      )}
+      {/* Collar/outfit */}
+      {c.id === "gojo" && (
+        <>
+          <path d="M68 160 Q95 148 110 152 Q125 148 152 160 L158 180 Q110 172 62 180Z" fill="#1a1a2e" />
+          <path d="M100 148 L110 162 L120 148" fill="white" stroke="white" strokeWidth="1" />
+        </>
+      )}
+      {c.id === "sukuna" && (
+        <path d="M68 158 Q95 146 110 150 Q125 146 152 158 L158 180 Q110 172 62 180Z" fill="#1a0000" />
+      )}
+      {c.id === "nanami" && (
+        <>
+          <path d="M68 158 Q95 146 110 150 Q125 146 152 158 L158 180 Q110 172 62 180Z" fill="#1a1a0a" />
+          <rect x="106" y="150" width="8" height="20" fill="#f59e0b" rx="1" />
+        </>
+      )}
+      {/* Speaking animation dots */}
+      {speaking && (
+        <>
+          <circle cx="98" cy="180" r="3" fill={c.color} opacity="0.8">
+            <animate attributeName="r" values="3;5;3" dur="0.6s" repeatCount="indefinite" begin="0s" />
+          </circle>
+          <circle cx="110" cy="180" r="3" fill={c.color} opacity="0.8">
+            <animate attributeName="r" values="3;5;3" dur="0.6s" repeatCount="indefinite" begin="0.2s" />
+          </circle>
+          <circle cx="122" cy="180" r="3" fill={c.color} opacity="0.8">
+            <animate attributeName="r" values="3;5;3" dur="0.6s" repeatCount="indefinite" begin="0.4s" />
+          </circle>
+        </>
+      )}
+    </svg>
+  );
+}
+
+// ─── PARTICLES ────────────────────────────────────────────────────────────────
+function Particles({ color }) {
+  const particles = Array.from({ length: 20 }, (_, i) => ({
+    id: i,
+    x: Math.random() * 100,
+    delay: Math.random() * 8,
+    size: Math.random() * 3 + 1,
+    duration: Math.random() * 10 + 8,
+  }));
+  return (
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden", zIndex: 0 }}>
+      {particles.map(p => (
+        <div key={p.id} style={{
+          position: "absolute",
+          left: `${p.x}%`,
+          bottom: "-10px",
+          width: `${p.size}px`,
+          height: `${p.size}px`,
+          borderRadius: "50%",
+          background: color,
+          boxShadow: `0 0 6px ${color}`,
+          animation: `floatUp ${p.duration}s ${p.delay}s linear infinite`,
+          opacity: 0.6,
+        }} />
+      ))}
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+export default function JujutsuKaisenAI() {
+  const [screen, setScreen] = useState("landing"); // landing | select | chat
+  const [selectedChar, setSelectedChar] = useState(CHARACTERS[0]);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [typingMsg, setTypingMsg] = useState("");
+  const [showSidebar, setShowSidebar] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [glitchText, setGlitchText] = useState(false);
+  const messagesEndRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const synthRef = useRef(window.speechSynthesis);
+  const inputRef = useRef(null);
+
+  const char = selectedChar;
+
+  // Glitch effect on landing
+  useEffect(() => {
+    if (screen === "landing") {
+      const interval = setInterval(() => {
+        setGlitchText(true);
+        setTimeout(() => setGlitchText(false), 200);
+      }, 4000);
+      return () => clearInterval(interval);
+    }
+  }, [screen]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, typingMsg]);
+
+  // Init welcome message
+  useEffect(() => {
+    if (screen === "chat") {
+      const welcomes = {
+        gojo: "Yo. You've reached the strongest. Don't waste my time with boring questions — but honestly, I doubt you can. What's on your mind, student?",
+        sukuna: "You dare seek my counsel, vessel? Fine. I'll humor you. Ask something worthy of my attention.",
+        nanami: "Good. You're here. Let's be efficient — I don't believe in wasting time. What do you need solved?",
+      };
+      setMessages([{
+        role: "assistant",
+        content: welcomes[char.id],
+        id: Date.now(),
+      }]);
+    }
+  }, [screen, char]);
+
+  // ── API CALL ────────────────────────────────────────────────────────────────
+  const sendMessage = useCallback(async (userText) => {
+    if (!userText.trim() || loading) return;
+    const userMsg = { role: "user", content: userText, id: Date.now() };
+    const updatedMessages = [...messages, userMsg];
+    setMessages(updatedMessages);
+    setInput("");
+    setLoading(true);
+    setTypingMsg("");
+
+    try {
+      const history = updatedMessages.map(m => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          system: char.personality,
+          messages: history,
+        }),
+      });
+
+      const data = await res.json();
+      const reply = data.content?.map(b => b.text || "").join("") || "...";
+
+      // Typewriter effect
+      setLoading(false);
+      let i = 0;
+      const typeInterval = setInterval(() => {
+        i += 2;
+        setTypingMsg(reply.slice(0, i));
+        if (i >= reply.length) {
+          clearInterval(typeInterval);
+          setTypingMsg("");
+          setMessages(prev => [...prev, { role: "assistant", content: reply, id: Date.now() }]);
+          if (voiceEnabled) speakText(reply);
+        }
+      }, TYPING_SPEED);
+    } catch (err) {
+      setLoading(false);
+      setMessages(prev => [...prev, { role: "assistant", content: "Domain Expansion failed. Connection error.", id: Date.now() }]);
+    }
+  }, [messages, loading, char, voiceEnabled]);
+
+  // ── TTS ─────────────────────────────────────────────────────────────────────
+  const speakText = (text) => {
+    if (!synthRef.current) return;
+    synthRef.current.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 300));
+    const voices = synthRef.current.getVoices();
+    const preferred = voices.find(v =>
+      char.id === "gojo" ? v.name.includes("Male") || v.lang === "en-US" :
+      char.id === "sukuna" ? v.name.includes("Daniel") || v.pitch < 1 :
+      v.name.includes("Google")
+    ) || voices[0];
+    if (preferred) utterance.voice = preferred;
+    utterance.pitch = char.id === "gojo" ? 1.1 : char.id === "sukuna" ? 0.8 : 0.95;
+    utterance.rate = char.id === "nanami" ? 0.9 : 1.05;
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    synthRef.current.speak(utterance);
+  };
+
+  // ── STT ─────────────────────────────────────────────────────────────────────
+  const toggleListening = () => {
+    if (!("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
+      alert("Voice input not supported in this browser.");
+      return;
+    }
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = new SR();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.lang = "en-US";
+    rec.onresult = (e) => {
+      const transcript = Array.from(e.results).map(r => r[0].transcript).join("");
+      setInput(transcript);
+      if (e.results[e.results.length - 1].isFinal) {
+        setListening(false);
+        sendMessage(transcript);
+      }
+    };
+    rec.onend = () => setListening(false);
+    rec.start();
+    recognitionRef.current = rec;
+    setListening(true);
+  };
+
+  const handleKey = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(input);
+    }
+  };
+
+  const exportChat = () => {
+    const text = messages.map(m => `${m.role === "user" ? "YOU" : char.name}: ${m.content}`).join("\n\n");
+    const blob = new Blob([text], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${char.name}-chat.txt`;
+    a.click();
+  };
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // STYLES
+  // ══════════════════════════════════════════════════════════════════════════════
+  const css = `
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: ${char.color}55; border-radius: 4px; }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(1); opacity: 0.6; }
+      100% { transform: translateY(-100vh) scale(0.3); opacity: 0; }
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes glitch {
+      0% { clip-path: inset(0 0 95% 0); transform: translate(-4px, 0); }
+      20% { clip-path: inset(30% 0 60% 0); transform: translate(4px, 0); }
+      40% { clip-path: inset(60% 0 30% 0); transform: translate(-2px, 0); }
+      60% { clip-path: inset(80% 0 10% 0); transform: translate(3px, 0); }
+      80% { clip-path: inset(10% 0 80% 0); transform: translate(-3px, 0); }
+      100% { clip-path: inset(95% 0 0 0); transform: translate(0, 0); }
+    }
+    @keyframes borderSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes scanline {
+      0% { top: -5%; }
+      100% { top: 105%; }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    .title-glitch::before {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      color: #ff2d55;
+      animation: glitch 0.2s steps(1) forwards;
+      clip-path: inset(0);
+    }
+    .title-glitch::after {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      color: #00d4ff;
+      animation: glitch 0.2s steps(1) forwards reverse;
+      clip-path: inset(0);
+    }
+    .glass {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .char-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .msg-bubble { animation: fadeInUp 0.3s ease; }
+    .send-btn:hover { transform: scale(1.08); }
+    .send-btn:active { transform: scale(0.96); }
+  `;
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // LANDING SCREEN
+  // ══════════════════════════════════════════════════════════════════════════════
+  if (screen === "landing") {
+    return (
+      <div style={{
+        minHeight: "100vh",
+        background: "radial-gradient(ellipse at 20% 50%, #0d0030 0%, #000 50%, #1a0005 100%)",
+        fontFamily: "'Rajdhani', sans-serif",
+        color: "white",
+        overflow: "hidden",
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+      }}>
+        <style>{css}</style>
+        <Particles color="#00d4ff" />
+        <Particles color="#7c3aed" />
+
+        {/* Scanline effect */}
+        <div style={{
+          position: "fixed", left: 0, right: 0, height: "3px",
+          background: "linear-gradient(90deg, transparent, rgba(0,212,255,0.3), transparent)",
+          animation: "scanline 6s linear infinite", zIndex: 1, pointerEvents: "none",
+        }} />
+
+        {/* Hex grid background */}
+        <svg style={{ position: "fixed", inset: 0, width: "100%", height: "100%", opacity: 0.04, zIndex: 0 }}>
+          <defs>
+            <pattern id="hex" width="60" height="52" patternUnits="userSpaceOnUse">
+              <polygon points="30,2 58,17 58,47 30,62 2,47 2,17" fill="none" stroke="#00d4ff" strokeWidth="0.8" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#hex)" />
+        </svg>
+
+        {/* Main content */}
+        <div style={{ position: "relative", zIndex: 2, textAlign: "center", padding: "20px", maxWidth: "900px" }}>
+          {/* Logo top */}
+          <div style={{
+            fontSize: "11px", letterSpacing: "8px", color: "#00d4ff",
+            opacity: 0.6, marginBottom: "24px", fontFamily: "'Share Tech Mono', monospace",
+            textTransform: "uppercase",
+          }}>
+            JUJUTSU KAISEN  //  AI INTELLIGENCE SYSTEM  //  v2.0
+          </div>
+
+          {/* Animated avatar */}
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "32px", animation: "float 4s ease-in-out infinite" }}>
+            <AnimeAvatar character={CHARACTERS[0]} speaking={false} size={200} />
+          </div>
+
+          {/* Title */}
+          <div style={{ position: "relative", display: "inline-block", marginBottom: "8px" }}>
+            <h1
+              data-text="JUJUTSU KAISEN AI"
+              className={glitchText ? "title-glitch" : ""}
+              style={{
+                fontFamily: "'Cinzel Decorative', serif",
+                fontSize: "clamp(28px, 6vw, 58px)",
+                fontWeight: 900,
+                background: "linear-gradient(135deg, #ffffff 0%, #00d4ff 40%, #7c3aed 70%, #ff2d55 100%)",
+                backgroundSize: "200% auto",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+                backgroundClip: "text",
+                animation: "shimmer 4s linear infinite",
+                letterSpacing: "3px",
+                textShadow: "none",
+                position: "relative",
+              }}
+            >
+              JUJUTSU KAISEN AI
+            </h1>
+          </div>
+
+          <p style={{
+            fontSize: "clamp(13px, 2.5vw, 18px)", color: "rgba(255,255,255,0.5)",
+            letterSpacing: "4px", marginBottom: "16px", textTransform: "uppercase",
+            fontWeight: 300,
+          }}>
+            The Infinite Intelligence System
+          </p>
+
+          <p style={{
+            fontSize: "clamp(14px, 2vw, 17px)", color: "rgba(255,255,255,0.7)",
+            maxWidth: "560px", margin: "0 auto 48px", lineHeight: 1.8,
+            fontWeight: 400,
+          }}>
+            Powered by the cursed energy of artificial intelligence.
+            Choose your sorcerer. Begin your conversation. Transcend limits.
+          </p>
+
+          {/* Stats */}
+          <div style={{ display: "flex", gap: "40px", justifyContent: "center", marginBottom: "52px", flexWrap: "wrap" }}>
+            {[["3", "AI Sorcerers"], ["INF", "Knowledge Depth"], ["0.0s", "Response Latency"], ["100%", "Cursed Energy"]].map(([val, label]) => (
+              <div key={label} style={{ textAlign: "center" }}>
+                <div style={{
+                  fontSize: "28px", fontWeight: 700, fontFamily: "'Share Tech Mono', monospace",
+                  color: "#00d4ff", textShadow: "0 0 20px rgba(0,212,255,0.8)",
+                }}>{val}</div>
+                <div style={{ fontSize: "10px", letterSpacing: "3px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>{label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* CTA Button */}
+          <button
+            onClick={() => setScreen("select")}
+            style={{
+              position: "relative", padding: "18px 64px",
+              background: "linear-gradient(135deg, rgba(0,212,255,0.15), rgba(124,58,237,0.15))",
+              border: "1.5px solid rgba(0,212,255,0.5)",
+              borderRadius: "4px", color: "white",
+              fontFamily: "'Cinzel Decorative', serif",
+              fontSize: "16px", fontWeight: 700,
+              letterSpacing: "4px", cursor: "pointer",
+              transition: "all 0.3s ease",
+              textTransform: "uppercase",
+              backdropFilter: "blur(10px)",
+              boxShadow: "0 0 40px rgba(0,212,255,0.2), inset 0 0 20px rgba(0,212,255,0.05)",
+            }}
+            onMouseEnter={e => {
+              e.target.style.boxShadow = "0 0 60px rgba(0,212,255,0.5), inset 0 0 30px rgba(0,212,255,0.1)";
+              e.target.style.transform = "translateY(-2px)";
+            }}
+            onMouseLeave={e => {
+              e.target.style.boxShadow = "0 0 40px rgba(0,212,255,0.2), inset 0 0 20px rgba(0,212,255,0.05)";
+              e.target.style.transform = "translateY(0)";
+            }}
+          >
+            Domain Expansion
+          </button>
+
+          <div style={{ marginTop: "16px", fontSize: "12px", letterSpacing: "3px", color: "rgba(255,255,255,0.25)" }}>
+            ENTER THE VOID
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // CHARACTER SELECT
+  // ══════════════════════════════════════════════════════════════════════════════
+  if (screen === "select") {
+    return (
+      <div style={{
+        minHeight: "100vh",
+        background: "radial-gradient(ellipse at center, #0a0015 0%, #000 70%)",
+        fontFamily: "'Rajdhani', sans-serif",
+        color: "white",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "32px 16px",
+        position: "relative",
+        overflow: "hidden",
+      }}>
+        <style>{css}</style>
+        <Particles color="#7c3aed" />
+
+        <button onClick={() => setScreen("landing")} style={{
+          position: "absolute", top: "24px", left: "24px",
+          background: "transparent", border: "1px solid rgba(255,255,255,0.15)",
+          color: "rgba(255,255,255,0.5)", padding: "8px 20px", borderRadius: "4px",
+          cursor: "pointer", fontFamily: "'Rajdhani', sans-serif", fontSize: "13px",
+          letterSpacing: "2px", transition: "all 0.2s",
+        }}>
+          BACK
+        </button>
+
+        <div style={{ textAlign: "center", marginBottom: "52px" }}>
+          <div style={{ fontSize: "10px", letterSpacing: "8px", color: "rgba(255,255,255,0.3)", marginBottom: "12px" }}>
+            SELECT YOUR SORCERER
+          </div>
+          <h2 style={{
+            fontFamily: "'Cinzel Decorative', serif",
+            fontSize: "clamp(22px, 4vw, 38px)",
+            fontWeight: 700,
+            background: "linear-gradient(135deg, #fff, #7c3aed)",
+            WebkitBackgroundClip: "text",
+            WebkitTextFillColor: "transparent",
+            backgroundClip: "text",
+          }}>
+            Choose Your AI Companion
+          </h2>
+        </div>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+          gap: "24px",
+          maxWidth: "900px",
+          width: "100%",
+        }}>
+          {CHARACTERS.map((c, i) => (
+            <div
+              key={c.id}
+              className="char-card glass"
+              onClick={() => { setSelectedChar(c); setScreen("chat"); }}
+              style={{
+                padding: "36px 28px",
+                borderRadius: "16px",
+                cursor: "pointer",
+                textAlign: "center",
+                border: `1px solid ${c.color}33`,
+                transition: "all 0.4s ease",
+                position: "relative",
+                overflow: "hidden",
+                animation: `fadeInUp 0.5s ${i * 0.15}s both ease`,
+                boxShadow: `0 0 30px ${c.color}11`,
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.borderColor = `${c.color}88`;
+                e.currentTarget.style.boxShadow = `0 0 60px ${c.glowColor}44, 0 20px 60px rgba(0,0,0,0.5)`;
+                e.currentTarget.style.background = `rgba(255,255,255,0.06)`;
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.borderColor = `${c.color}33`;
+                e.currentTarget.style.boxShadow = `0 0 30px ${c.color}11`;
+                e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+              }}
+            >
+              {/* Top glow */}
+              <div style={{
+                position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)",
+                width: "60%", height: "1px",
+                background: `linear-gradient(90deg, transparent, ${c.color}, transparent)`,
+              }} />
+
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
+                <AnimeAvatar character={c} speaking={false} size={130} />
+              </div>
+
+              <div style={{
+                fontSize: "22px", fontWeight: 700,
+                fontFamily: "'Cinzel Decorative', serif",
+                color: c.color, marginBottom: "6px",
+                textShadow: `0 0 20px ${c.glowColor}`,
+                letterSpacing: "1px",
+              }}>
+                {c.name}
+              </div>
+              <div style={{
+                fontSize: "11px", letterSpacing: "4px",
+                color: "rgba(255,255,255,0.35)", textTransform: "uppercase",
+                marginBottom: "20px",
+              }}>
+                {c.title}
+              </div>
+
+              <div style={{
+                padding: "10px 18px",
+                background: `${c.color}11`,
+                border: `1px solid ${c.color}22`,
+                borderRadius: "6px",
+                fontSize: "13px", color: "rgba(255,255,255,0.5)",
+                lineHeight: 1.6,
+              }}>
+                {c.id === "gojo" && "Supreme confidence. Infinite mastery."}
+                {c.id === "sukuna" && "Brutal honesty. Absolute power."}
+                {c.id === "nanami" && "Precise logic. Professional precision."}
+              </div>
+
+              <div style={{
+                marginTop: "20px", padding: "12px",
+                background: `linear-gradient(135deg, ${c.color}22, ${c.accent}22)`,
+                borderRadius: "8px", fontSize: "14px", fontWeight: 600,
+                letterSpacing: "2px", textTransform: "uppercase",
+                color: c.color,
+              }}>
+                Select
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // CHAT SCREEN
+  // ══════════════════════════════════════════════════════════════════════════════
+  return (
+    <div style={{
+      height: "100vh",
+      background: char.gradient,
+      fontFamily: "'Rajdhani', sans-serif",
+      color: "white",
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden",
+      position: "relative",
+    }}>
+      <style>{css}</style>
+      <Particles color={char.color} />
+
+      {/* BG glow orbs */}
+      <div style={{
+        position: "fixed", top: "10%", right: "5%",
+        width: "400px", height: "400px",
+        borderRadius: "50%",
+        background: `radial-gradient(circle, ${char.glowColor} 0%, transparent 70%)`,
+        opacity: 0.15, pointerEvents: "none", zIndex: 0,
+        animation: "breathe 4s ease-in-out infinite",
+      }} />
+      <div style={{
+        position: "fixed", bottom: "10%", left: "5%",
+        width: "300px", height: "300px",
+        borderRadius: "50%",
+        background: `radial-gradient(circle, ${char.accent}88 0%, transparent 70%)`,
+        opacity: 0.1, pointerEvents: "none", zIndex: 0,
+      }} />
+
+      {/* ── HEADER ─────────────────────────────────────────────────────────── */}
+      <div style={{
+        padding: "12px 20px",
+        background: "rgba(0,0,0,0.6)",
+        backdropFilter: "blur(20px)",
+        borderBottom: `1px solid ${char.color}22`,
+        display: "flex",
+        alignItems: "center",
+        gap: "16px",
+        zIndex: 10,
+        position: "relative",
+      }}>
+        <button onClick={() => setScreen("select")} style={{
+          background: "transparent", border: `1px solid ${char.color}33`,
+          color: "rgba(255,255,255,0.4)", padding: "6px 14px",
+          borderRadius: "4px", cursor: "pointer",
+          fontFamily: "'Rajdhani', sans-serif", fontSize: "11px", letterSpacing: "2px",
+        }}>
+          BACK
+        </button>
+
+        {/* Avatar mini */}
+        <div style={{ animation: speaking ? "none" : "float 3s ease-in-out infinite" }}>
+          <AnimeAvatar character={char} speaking={speaking} size={52} />
+        </div>
+
+        <div style={{ flex: 1 }}>
+          <div style={{
+            fontFamily: "'Cinzel Decorative', serif",
+            fontSize: "15px", fontWeight: 700,
+            color: char.color, letterSpacing: "1px",
+            textShadow: `0 0 12px ${char.glowColor}`,
+          }}>
+            {char.name}
+          </div>
+          <div style={{ fontSize: "10px", letterSpacing: "3px", color: "rgba(255,255,255,0.3)" }}>
+            {speaking ? "SPEAKING..." : loading ? "PROCESSING..." : listening ? "LISTENING..." : "ONLINE"}
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          {/* Voice toggle */}
+          <button
+            onClick={() => setVoiceEnabled(v => !v)}
+            title="Toggle voice output"
+            style={{
+              background: voiceEnabled ? `${char.color}22` : "transparent",
+              border: `1px solid ${voiceEnabled ? char.color : "rgba(255,255,255,0.15)"}`,
+              borderRadius: "6px", padding: "7px 12px",
+              color: voiceEnabled ? char.color : "rgba(255,255,255,0.4)",
+              cursor: "pointer", fontSize: "13px", letterSpacing: "1px",
+              transition: "all 0.2s",
+            }}
+          >
+            {voiceEnabled ? "VOL ON" : "VOL OFF"}
+          </button>
+
+          {/* Export */}
+          <button onClick={exportChat} style={{
+            background: "transparent",
+            border: "1px solid rgba(255,255,255,0.15)",
+            borderRadius: "6px", padding: "7px 12px",
+            color: "rgba(255,255,255,0.4)", cursor: "pointer",
+            fontSize: "11px", letterSpacing: "2px",
+          }}>
+            EXPORT
+          </button>
+
+          {/* Clear */}
+          <button onClick={() => setMessages([])} style={{
+            background: "transparent",
+            border: "1px solid rgba(255,45,85,0.3)",
+            borderRadius: "6px", padding: "7px 12px",
+            color: "rgba(255,45,85,0.5)", cursor: "pointer",
+            fontSize: "11px", letterSpacing: "2px",
+          }}>
+            CLEAR
+          </button>
+        </div>
+      </div>
+
+      {/* ── MESSAGES ──────────────────────────────────────────────────────────── */}
+      <div style={{
+        flex: 1,
+        overflowY: "auto",
+        padding: "24px 20px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "16px",
+        position: "relative",
+        zIndex: 1,
+        maxWidth: "880px",
+        width: "100%",
+        margin: "0 auto",
+        alignSelf: "center",
+        boxSizing: "border-box",
+      }}>
+        {messages.map((msg) => (
+          <div key={msg.id} className="msg-bubble" style={{
+            display: "flex",
+            flexDirection: msg.role === "user" ? "row-reverse" : "row",
+            gap: "12px",
+            alignItems: "flex-end",
+          }}>
+            {/* Avatar bubble */}
+            {msg.role === "assistant" && (
+              <div style={{
+                width: "36px", height: "36px", borderRadius: "50%",
+                background: `linear-gradient(135deg, ${char.color}44, ${char.accent}44)`,
+                border: `1px solid ${char.color}55`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontSize: "14px", fontWeight: 700, color: char.color,
+                flexShrink: 0,
+                fontFamily: "'Share Tech Mono', monospace",
+              }}>
+                {char.avatar}
+              </div>
+            )}
+
+            {/* Message */}
+            <div style={{
+              maxWidth: "72%",
+              padding: "14px 18px",
+              borderRadius: msg.role === "user" ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+              background: msg.role === "user"
+                ? `linear-gradient(135deg, ${char.color}25, ${char.accent}25)`
+                : "rgba(255,255,255,0.05)",
+              backdropFilter: "blur(12px)",
+              border: msg.role === "user"
+                ? `1px solid ${char.color}44`
+                : "1px solid rgba(255,255,255,0.08)",
+              fontSize: "15px", lineHeight: 1.7, fontWeight: 400,
+              color: "rgba(255,255,255,0.9)",
+              boxShadow: msg.role === "user"
+                ? `0 0 20px ${char.color}15`
+                : "none",
+              position: "relative",
+            }}>
+              {msg.role === "assistant" && (
+                <div style={{
+                  fontSize: "10px", letterSpacing: "3px",
+                  color: char.color, marginBottom: "6px",
+                  textTransform: "uppercase", opacity: 0.8,
+                  fontFamily: "'Share Tech Mono', monospace",
+                }}>
+                  {char.name}
+                </div>
+              )}
+              {msg.content}
+            </div>
+          </div>
+        ))}
+
+        {/* Typing indicator */}
+        {(loading || typingMsg) && (
+          <div className="msg-bubble" style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}>
+            <div style={{
+              width: "36px", height: "36px", borderRadius: "50%",
+              background: `linear-gradient(135deg, ${char.color}44, ${char.accent}44)`,
+              border: `1px solid ${char.color}55`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "14px", fontWeight: 700, color: char.color,
+              fontFamily: "'Share Tech Mono', monospace",
+            }}>
+              {char.avatar}
+            </div>
+            <div style={{
+              maxWidth: "72%", padding: "14px 18px",
+              borderRadius: "18px 18px 18px 4px",
+              background: "rgba(255,255,255,0.05)",
+              backdropFilter: "blur(12px)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              fontSize: "15px", lineHeight: 1.7,
+              color: "rgba(255,255,255,0.9)",
+            }}>
+              <div style={{
+                fontSize: "10px", letterSpacing: "3px",
+                color: char.color, marginBottom: "6px", opacity: 0.8,
+                fontFamily: "'Share Tech Mono', monospace",
+              }}>
+                {char.name}
+              </div>
+              {typingMsg ? (
+                <span>
+                  {typingMsg}
+                  <span style={{
+                    display: "inline-block", width: "2px", height: "14px",
+                    background: char.color, marginLeft: "2px",
+                    animation: "breathe 0.6s ease-in-out infinite",
+                    verticalAlign: "middle",
+                  }} />
+                </span>
+              ) : (
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", padding: "4px 0" }}>
+                  {[0, 1, 2].map(i => (
+                    <div key={i} style={{
+                      width: "7px", height: "7px", borderRadius: "50%",
+                      background: char.color,
+                      animation: `breathe 1s ${i * 0.3}s ease-in-out infinite`,
+                      boxShadow: `0 0 8px ${char.glowColor}`,
+                    }} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* ── INPUT BAR ──────────────────────────────────────────────────────────── */}
+      <div style={{
+        padding: "16px 20px 20px",
+        background: "rgba(0,0,0,0.7)",
+        backdropFilter: "blur(24px)",
+        borderTop: `1px solid ${char.color}18`,
+        zIndex: 10,
+        position: "relative",
+      }}>
+        {/* Quick prompts */}
+        <div style={{ display: "flex", gap: "8px", marginBottom: "12px", flexWrap: "wrap" }}>
+          {["Explain quantum physics", "Write a Python script", "Give me life advice", "What is your power?"].map(q => (
+            <button key={q} onClick={() => sendMessage(q)} style={{
+              background: `${char.color}0d`,
+              border: `1px solid ${char.color}22`,
+              borderRadius: "20px", padding: "5px 14px",
+              color: "rgba(255,255,255,0.4)", cursor: "pointer",
+              fontSize: "12px", fontFamily: "'Rajdhani', sans-serif",
+              letterSpacing: "0.5px", transition: "all 0.2s",
+              whiteSpace: "nowrap",
+            }}
+            onMouseEnter={e => { e.target.style.borderColor = `${char.color}55`; e.target.style.color = "rgba(255,255,255,0.7)"; }}
+            onMouseLeave={e => { e.target.style.borderColor = `${char.color}22`; e.target.style.color = "rgba(255,255,255,0.4)"; }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
+        {/* Input row */}
+        <div style={{
+          display: "flex",
+          gap: "10px",
+          alignItems: "flex-end",
+          maxWidth: "880px",
+          margin: "0 auto",
+        }}>
+          {/* Mic button */}
+          <button
+            onClick={toggleListening}
+            style={{
+              width: "48px", height: "48px",
+              borderRadius: "50%",
+              background: listening ? `${char.color}33` : "rgba(255,255,255,0.05)",
+              border: `2px solid ${listening ? char.color : "rgba(255,255,255,0.15)"}`,
+              color: listening ? char.color : "rgba(255,255,255,0.4)",
+              cursor: "pointer", fontSize: "18px",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              transition: "all 0.2s", flexShrink: 0,
+              boxShadow: listening ? `0 0 20px ${char.glowColor}` : "none",
+              position: "relative",
+            }}
+          >
+            {listening && (
+              <div style={{
+                position: "absolute", inset: "-4px",
+                borderRadius: "50%",
+                border: `2px solid ${char.color}`,
+                animation: "pulse-ring 1.2s linear infinite",
+                opacity: 0.5,
+              }} />
+            )}
+            {listening ? "●" : "🎤"}
+          </button>
+
+          {/* Text input */}
+          <div style={{ flex: 1, position: "relative" }}>
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={handleKey}
+              placeholder={`Ask ${char.name} anything...`}
+              rows={1}
+              style={{
+                width: "100%",
+                background: "rgba(255,255,255,0.05)",
+                border: `1px solid ${input ? char.color + "44" : "rgba(255,255,255,0.1)"}`,
+                borderRadius: "12px",
+                padding: "14px 18px",
+                color: "white",
+                fontFamily: "'Rajdhani', sans-serif",
+                fontSize: "15px",
+                resize: "none",
+                outline: "none",
+                lineHeight: 1.5,
+                backdropFilter: "blur(10px)",
+                transition: "border-color 0.2s",
+                maxHeight: "120px",
+                overflowY: "auto",
+              }}
+            />
+          </div>
+
+          {/* Send button */}
+          <button
+            className="send-btn"
+            onClick={() => sendMessage(input)}
+            disabled={!input.trim() || loading}
+            style={{
+              width: "48px", height: "48px",
+              borderRadius: "12px",
+              background: input.trim() && !loading
+                ? `linear-gradient(135deg, ${char.color}, ${char.accent})`
+                : "rgba(255,255,255,0.05)",
+              border: "none",
+              color: input.trim() && !loading ? "white" : "rgba(255,255,255,0.2)",
+              cursor: input.trim() && !loading ? "pointer" : "not-allowed",
+              fontSize: "20px",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              transition: "all 0.2s", flexShrink: 0,
+              boxShadow: input.trim() && !loading ? `0 0 20px ${char.glowColor}55` : "none",
+            }}
+          >
+            ›
+          </button>
+        </div>
+
+        <div style={{
+          textAlign: "center", marginTop: "10px",
+          fontSize: "10px", letterSpacing: "2px",
+          color: "rgba(255,255,255,0.15)",
+        }}>
+          JUJUTSU KAISEN AI  //  PRESS ENTER TO SEND  //  {char.title.toUpperCase()}
+        </div>
+      </div>
+    </div>
+  );
+}
